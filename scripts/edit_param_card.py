@@ -27,8 +27,16 @@ SLOTS = {
 }
 
 
+def _fmt(value):
+    """Format a param value for the card: numbers scientific, strings as-is."""
+    return value if isinstance(value, str) else f"{value:e}"
+
+
 def set_value(lines, block, index, value):
-    """Replace the value of `index` inside `block` (list of lines, in place)."""
+    """Replace the value of `index` inside `block` (list of lines, in place).
+
+    `value` may be a number or a string (e.g. "auto").
+    """
     block = block.upper()
     current = None
     for i, line in enumerate(lines):
@@ -43,11 +51,11 @@ def set_value(lines, block, index, value):
             continue
 
         # DECAY has no "Block DECAY" header; each line is "DECAY <pdg> <width>".
-        if s.startswith("DECAY"):
+        if s.upper().startswith("DECAY"):
             current = "DECAY"
             toks = s.split()                      # ['DECAY', '54', '1.0e+01', ...]
             if block == "DECAY" and len(toks) >= 3 and toks[1] == str(index):
-                toks[2] = f"{value:e}"
+                toks[2] = _fmt(value)
                 lines[i] = "DECAY " + " ".join(toks[1:]) + "\n"
             continue
 
@@ -58,7 +66,7 @@ def set_value(lines, block, index, value):
                 comment = ""
                 if "#" in s:
                     comment = " # " + s.split("#", 1)[1].strip()
-                lines[i] = f"  {index} {value:e}{comment}\n"
+                lines[i] = f"  {index} {_fmt(value)}{comment}\n"
 
 
 def apply_point(path, g_wzg=1.0, g_x=1.0, my0=100.0, mx=10.0, wy0=None):
@@ -77,6 +85,20 @@ def apply_point(path, g_wzg=1.0, g_x=1.0, my0=100.0, mx=10.0, wy0=None):
 
     with open(path, "w") as f:
         f.writelines(lines)
+
+
+def set_paramcard_param(path, block, index, value):
+    """Set `index` in `block` to `value` in a param_card file (reusable helper)."""
+    with open(path) as f:
+        lines = f.readlines()
+    set_value(lines, block, index, value)
+    with open(path, "w") as f:
+        f.writelines(lines)
+
+
+def set_auto_width(path, pdg=54):
+    """Set 'DECAY <pdg>' to 'auto' so MadGraph computes that width itself."""
+    set_paramcard_param(path, "DECAY", pdg, "auto")
 
 
 if __name__ == "__main__":
